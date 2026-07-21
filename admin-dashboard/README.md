@@ -126,7 +126,7 @@ The Admin Dashboard provides the following modules:
 Clone the ParkIt repository from GitHub:
 
 ```bash
-git clone https://github.com/<your-username>/parkit-v2.git
+git clone https://github.com/SalmanSalman-786/parkit-v2.git
 ```
 
 Navigate to the Admin Dashboard directory:
