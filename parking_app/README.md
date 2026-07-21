@@ -486,19 +486,6 @@ Before running the application, verify the following:
 - Backend server running or production URL configured
 - Dependencies installed using `flutter pub get`
 
----
-
-# 🤝 Contributing
-
-If you would like to contribute to this project:
-
-1. Fork the repository.
-2. Create a new feature branch.
-3. Commit your changes.
-4. Push the branch.
-5. Open a Pull Request describing your changes.
-
-Please ensure your code follows the existing project structure and coding style.
 
 ---
 
