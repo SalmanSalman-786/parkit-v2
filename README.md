@@ -105,7 +105,7 @@ parkit-v2/
 Clone the repository:
 
 ```bash
-git clone https://github.com/<your-username>/parkit-v2.git
+git clone https://github.com/SalmanSalman-786/parkit-v2.git
 ```
 
 Move into the project:
