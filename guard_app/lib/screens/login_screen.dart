@@ -5,8 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 
 class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
   @override
-  _LoginScreenState createState() => _LoginScreenState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
@@ -42,15 +44,13 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       // 🔥 TOKEN CHECK (extra safety)
-      if (res['token'] == null) {
-        showMsg("Login failed ❌");
+      if (res["accessToken"] == null || res["refreshToken"] == null) {
+        showMsg("Login failed");
         return;
       }
 
       // ✅ SUCCESS
       final prefs = await SharedPreferences.getInstance();
-
-      await prefs.setString("token", res["token"]);
 
       await prefs.setString("parkingId", res["assignedParkingId"] ?? "");
 
@@ -94,62 +94,242 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Guard Login"), centerTitle: true),
-      body: Padding(
-        padding: EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.security, size: 80, color: Colors.blue),
-            SizedBox(height: 20),
+      backgroundColor: const Color(0xFFF4F6FA),
 
-            // 👤 USERNAME
-            TextField(
-              controller: usernameController,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: "Username",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.person),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              // Header
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.only(top: 45, bottom: 40),
+
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF3F51F5), Color(0xFF00BCD4)],
+                  ),
+
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(40),
+                    bottomRight: Radius.circular(40),
+                  ),
+                ),
+
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(22),
+
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        shape: BoxShape.circle,
+                      ),
+
+                      child: const Icon(
+                        Icons.security,
+                        size: 70,
+                        color: Colors.white,
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    const Text(
+                      "Guard Portal",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    const Text(
+                      "Secure access to ParkIt",
+                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                    ),
+                  ],
+                ),
               ),
-            ),
 
-            SizedBox(height: 15),
+              const SizedBox(height: 35),
 
-            // 🔐 PASSWORD
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => login(),
-              decoration: InputDecoration(
-                labelText: "Password",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.lock),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(26),
+
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+
+                  child: Column(
+                    children: [
+                      buildTextField(),
+
+                      const SizedBox(height: 18),
+
+                      buildPasswordField(),
+
+                      const SizedBox(height: 28),
+
+                      buildLoginButton(),
+                    ],
+                  ),
+                ),
               ),
-            ),
 
-            SizedBox(height: 25),
+              const SizedBox(height: 35),
 
-            // 🚀 LOGIN BUTTON
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: isLoading ? null : login,
-                style: ElevatedButton.styleFrom(padding: EdgeInsets.all(15)),
-                child: isLoading
-                    ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Text("Login"),
+              Text(
+                "Powered by ParkIt",
+                style: TextStyle(color: Colors.grey.shade600),
               ),
+
+              const SizedBox(height: 6),
+
+              Text(
+                "Smart Parking Management",
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget buildTextField() {
+    return TextField(
+      controller: usernameController,
+      textInputAction: TextInputAction.next,
+
+      decoration: InputDecoration(
+        labelText: "Username",
+
+        prefixIcon: const Icon(Icons.person, color: Color(0xFF3F51F5)),
+
+        filled: true,
+        fillColor: Colors.grey.shade100,
+
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide.none,
+        ),
+
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide.none,
+        ),
+
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+
+          borderSide: const BorderSide(color: Color(0xFF3F51F5), width: 2),
+        ),
+      ),
+    );
+  }
+
+  Widget buildPasswordField() {
+    return TextField(
+      controller: passwordController,
+      obscureText: true,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => login(),
+
+      decoration: InputDecoration(
+        labelText: "Password",
+
+        prefixIcon: const Icon(Icons.lock, color: Color(0xFF3F51F5)),
+
+        filled: true,
+        fillColor: Colors.grey.shade100,
+
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide.none,
+        ),
+
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide.none,
+        ),
+
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+
+          borderSide: const BorderSide(color: Color(0xFF3F51F5), width: 2),
+        ),
+      ),
+    );
+  }
+
+  Widget buildLoginButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 55,
+
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF3F51F5), Color(0xFF00BCD4)],
+          ),
+
+          borderRadius: BorderRadius.circular(18),
+        ),
+
+        child: ElevatedButton(
+          onPressed: isLoading ? null : login,
+
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
             ),
-          ],
+          ),
+
+          child: isLoading
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      "LOGIN",
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+
+                    SizedBox(width: 8),
+
+                    Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                  ],
+                ),
         ),
       ),
     );

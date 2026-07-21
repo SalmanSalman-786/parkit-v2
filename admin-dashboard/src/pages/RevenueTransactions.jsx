@@ -1,29 +1,32 @@
 import { useEffect, useState } from "react";
 import AdminLayout from "../layouts/AdminLayout";
 import api from "../services/api";
+import { useSearchParams } from "react-router-dom";
 
 export default function RevenueTransactions() {
   const [transactions, setTransactions] = useState([]);
 
   const [filter, setFilter] = useState("ALL");
 
-  const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
+  const [searchParams] = useSearchParams();
+
+  const initialDate =
+    searchParams.get("date") || new Date().toISOString().split("T")[0];
+
+  const [selectedDate, setSelectedDate] = useState(initialDate);
 
   const [parkings, setParkings] = useState([]);
 
   const [selectedParking, setSelectedParking] = useState("");
 
   useEffect(() => {
-    loadTransactions(selectedDate, filter, selectedParking);
-
+    loadTransactions(initialDate, filter, selectedParking);
     loadParkings();
   }, []);
 
   const loadTransactions = async (date, selectedFilter, parkingId) => {
     try {
-      const token = localStorage.getItem("token");
+      const token = localStorage.getItem("accessToken");
 
       const res = await api.get(
         `/admin/revenue/transactions?date=${date}&filter=${selectedFilter}&parkingId=${parkingId}`,
@@ -42,7 +45,7 @@ export default function RevenueTransactions() {
 
   const loadParkings = async () => {
     try {
-      const token = localStorage.getItem("token");
+      const token = localStorage.getItem("accessToken");
 
       const res = await api.get("/parking", {
         headers: {
@@ -91,18 +94,23 @@ export default function RevenueTransactions() {
   };
 
   const totalTransactions = transactions.length;
+  const onlineTotal = transactions
+    .filter((t) => t.paymentMode?.includes("ONLINE"))
+    .reduce((sum, t) => sum + t.amount, 0);
 
-  const onlineCount = transactions.filter(
-    (t) => t.transactionType === "ONLINE",
-  ).length;
+  const cashTotal = transactions
+    .filter((t) => t.paymentMode === "CASH")
+    .reduce((sum, t) => sum + t.amount, 0);
 
-  const cashCount = transactions.filter(
-    (t) => t.transactionType === "CASH",
-  ).length;
+  const netTotal = transactions.reduce((sum, t) => sum + t.amount, 0);
 
-  const refundCount = transactions.filter(
-    (t) => t.transactionType === "REFUND",
-  ).length;
+  const positiveTotal = transactions
+    .filter((t) => t.amount > 0)
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const refundTotal = transactions
+    .filter((t) => t.amount < 0)
+    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
   function StatCard({ title, value }) {
     return (
@@ -192,11 +200,11 @@ export default function RevenueTransactions() {
       >
         <StatCard title="Total Transactions" value={totalTransactions} />
 
-        <StatCard title="Online" value={onlineCount} />
+        <StatCard title="Online Amount" value={`₹${onlineTotal}`} />
 
-        <StatCard title="Cash" value={cashCount} />
+        <StatCard title="Cash Amount" value={`₹${cashTotal}`} />
 
-        <StatCard title="Refunds" value={refundCount} />
+        <StatCard title="Net Amount" value={`₹${netTotal}`} />
       </div>
 
       <div
@@ -282,8 +290,6 @@ export default function RevenueTransactions() {
           {filterBtn("ALL", "All")}
           {filterBtn("ONLINE", "Online")}
           {filterBtn("CASH", "Cash")}
-          {filterBtn("FINE", "Fine")}
-          {filterBtn("REFUND", "Refund")}
         </div>
       </div>
 
@@ -353,47 +359,96 @@ export default function RevenueTransactions() {
                         borderRadius: "20px",
                         fontSize: "12px",
                         fontWeight: "600",
-                        background:
-                          tx.transactionType === "REFUND"
-                            ? "#fee2e2"
-                            : tx.transactionType === "FINE"
-                              ? "#fef3c7"
-                              : "#dcfce7",
-                        color:
-                          tx.transactionType === "REFUND"
-                            ? "#991b1b"
-                            : tx.transactionType === "FINE"
-                              ? "#92400e"
-                              : "#166534",
+                        background: tx.transactionType?.includes("REFUND")
+                          ? "#fee2e2"
+                          : tx.transactionType === "FINE"
+                            ? "#fef3c7"
+                            : "#dcfce7",
+                        color: tx.transactionType?.includes("REFUND")
+                          ? "#991b1b"
+                          : tx.transactionType === "FINE"
+                            ? "#92400e"
+                            : "#166534",
                       }}
                     >
-                      {tx.transactionType}
+                      {tx.transactionType
+                        .replaceAll("_", " ")
+                        .replace(/\b\w/g, (c) => c.toUpperCase())}
                     </span>
                   </td>
 
-                  <td style={tdStyle}>{tx.parkingName}</td>
+                  <td style={tdStyle}>{tx.parkingName || "-"}</td>
 
-                  <td style={tdStyle}>{tx.bookingId}</td>
+                  <td style={tdStyle}>{tx.bookingId || "-"}</td>
 
-                  <td style={tdStyle}>{tx.vehicleNumber}</td>
+                  <td style={tdStyle}>{tx.vehicleNumber || "-"}</td>
 
-                  <td style={tdStyle}>{tx.paymentMode}</td>
+                  <td style={tdStyle}>
+                    <span
+                      style={{
+                        padding: "5px 10px",
+                        borderRadius: "20px",
+                        background: tx.paymentMode?.includes("ONLINE")
+                          ? "#dbeafe"
+                          : "#dcfce7",
+                        color: tx.paymentMode?.includes("ONLINE")
+                          ? "#1d4ed8"
+                          : "#166534",
+                        fontSize: "12px",
+                        fontWeight: "600",
+                      }}
+                    >
+                      {tx.paymentMode || "-"}
+                    </span>
+                  </td>
 
                   <td
                     style={{
                       ...tdStyle,
                       fontWeight: "700",
-                      color: "#15803d",
+                      color: tx.amount >= 0 ? "#15803d" : "#dc2626",
                     }}
                   >
-                    ₹{tx.amount}
+                    {tx.amount >= 0
+                      ? `+₹${tx.amount}`
+                      : `-₹${Math.abs(tx.amount)}`}
                   </td>
 
-                  <td style={tdStyle}>{tx.dateTime}</td>
+                  <td style={tdStyle}>
+                    {tx.dateTime
+                      ? new Date(tx.dateTime).toLocaleString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "-"}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
+              gap: "20px",
+              padding: "24px",
+              borderTop: "1px solid #e5e7eb",
+              background: "#f8fafc",
+            }}
+          >
+            <StatCard title="Online Total" value={`₹${onlineTotal}`} />
+
+            <StatCard title="Cash Total" value={`₹${cashTotal}`} />
+
+            <StatCard title="Collections" value={`₹${positiveTotal}`} />
+
+            <StatCard title="Refunds" value={`₹${refundTotal}`} />
+
+            <StatCard title="Net Total" value={`₹${netTotal}`} />
+          </div>
         </div>
       )}
     </AdminLayout>

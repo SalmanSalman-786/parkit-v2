@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:guard_app/utils/vehicle_number_validator.dart';
 import '../services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:guard_app/utils/app_logger.dart';
 
-class WalkinScreen extends StatefulWidget {
-  const WalkinScreen({Key? key}) : super(key: key);
+class WalkInScreen extends StatefulWidget {
+  const WalkInScreen({super.key, this.vehicleNumber});
+
+  final String? vehicleNumber;
 
   @override
-  WalkinScreenState createState() => WalkinScreenState();
+  State<WalkInScreen> createState() => WalkInScreenState();
 }
 
-class WalkinScreenState extends State<WalkinScreen> {
+class WalkInScreenState extends State<WalkInScreen> {
   final vehicleController = TextEditingController();
   final mobileController = TextEditingController();
 
@@ -28,6 +32,11 @@ class WalkinScreenState extends State<WalkinScreen> {
   @override
   void initState() {
     super.initState();
+
+    if (widget.vehicleNumber != null && widget.vehicleNumber!.isNotEmpty) {
+      vehicleController.text = widget.vehicleNumber!;
+    }
+
     loadSelectedParking();
   }
 
@@ -35,7 +44,7 @@ class WalkinScreenState extends State<WalkinScreen> {
   void handleError(dynamic e) {
     if (!mounted) return;
 
-    String msg = e.toString();
+    String msg = e.toString().replaceFirst("Exception: ", "");
 
     if (msg.contains("SESSION_EXPIRED")) {
       showMsg("Session expired 🔐");
@@ -52,7 +61,10 @@ class WalkinScreenState extends State<WalkinScreen> {
 
     if (!mounted) return;
 
-    setState(() {});
+    setState(() {
+      parkingId = prefs.getString("parkingId");
+      isParkingLoading = false;
+    });
   }
 
   // 🔥 LOAD PARKINGS
@@ -80,10 +92,46 @@ class WalkinScreenState extends State<WalkinScreen> {
 
     FocusScope.of(context).unfocus();
 
-    String vehicle = vehicleController.text.trim().toUpperCase().replaceAll(
-      " ",
-      "",
-    );
+    String vehicle = vehicleController.text
+        .trim()
+        .toUpperCase()
+        .replaceAll(" ", "")
+        .replaceAll("-", "");
+
+    final validation = VehicleNumberValidator.validate(vehicle);
+
+    if (validation == VehicleValidationResult.invalid) {
+      showMsg("Invalid vehicle number format.");
+      return;
+    }
+
+    if (validation == VehicleValidationResult.special) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text("Confirm Vehicle Number"),
+          content: const Text(
+            "This vehicle number doesn't match the standard Indian registration format.\n\n"
+            "It may belong to a government, temporary, diplomatic, military, or other special vehicle.\n\n"
+            "Do you want to continue?",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text("Edit"),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text("Continue"),
+            ),
+          ],
+        ),
+      );
+
+      if (proceed != true) {
+        return;
+      }
+    }
 
     String mobile = mobileController.text.trim();
 
@@ -95,6 +143,11 @@ class WalkinScreenState extends State<WalkinScreen> {
 
     if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
       showMsg("Invalid mobile number");
+      return;
+    }
+
+    if (parkingId == null) {
+      showMsg("Parking not assigned");
       return;
     }
 
@@ -121,10 +174,13 @@ class WalkinScreenState extends State<WalkinScreen> {
       vehicleController.clear();
       mobileController.clear();
       selectedParkingId = null;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      AppLogger.error("Failed to create walk-in entry", e, stackTrace);
+
       if (!mounted) return;
 
       setState(() => isLoading = false);
+
       handleError(e);
     }
   }
@@ -226,7 +282,7 @@ class WalkinScreenState extends State<WalkinScreen> {
 
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.black.withValues(alpha: 0.08),
                       blurRadius: 15,
                       offset: const Offset(0, 5),
                     ),

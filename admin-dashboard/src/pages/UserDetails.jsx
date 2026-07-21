@@ -10,17 +10,11 @@ export default function UserDetails() {
 
   useEffect(() => {
     loadUser();
-  }, []);
+  }, [id]);
 
   const loadUser = async () => {
     try {
-      const token = localStorage.getItem("token");
-
-      const res = await api.get(`/admin/users/${id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const res = await api.get(`/admin/users/${id}`);
 
       setData(res.data);
     } catch (err) {
@@ -31,264 +25,98 @@ export default function UserDetails() {
   if (!data) {
     return (
       <AdminLayout>
-        <h2>Loading...</h2>
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="text-center">
+            <div className="w-12 h-12 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="mt-4 text-slate-400">Loading User Details...</p>
+          </div>
+        </div>
       </AdminLayout>
     );
   }
 
-  const user = data.user;
-
-  const thStyle = {
-    padding: "14px",
-    textAlign: "left",
-    color: "#64748b",
-    fontWeight: "600",
-  };
-
-  const tdStyle = {
-    padding: "14px",
-    color: "#111827",
-  };
+  const user = data?.user;
 
   return (
     <AdminLayout>
       {/* Profile Header */}
 
-      <div
-        style={{
-          background: "#ffffff",
-          borderRadius: "16px",
-          padding: "25px",
-          border: "1px solid #e5e7eb",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-          marginBottom: "25px",
-          display: "flex",
-          alignItems: "center",
-          gap: "20px",
-        }}
-      >
-        <div
-          style={{
-            width: "90px",
-            height: "90px",
-            borderRadius: "50%",
-            background: "#10b981",
-            color: "white",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "36px",
-            fontWeight: "700",
-          }}
-        >
-          {user.name?.charAt(0)?.toUpperCase()}
-        </div>
+      <div className="mb-8 rounded-3xl bg-slate-900 border border-slate-800 p-8 shadow-lg">
+        <div className="flex items-center gap-6">
+          <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-4xl font-extrabold text-white shadow-lg">
+            {user.name?.charAt(0)?.toUpperCase()}
+          </div>
 
-        <div>
-          <h2
-            style={{
-              margin: 0,
-              color: "#0f172a",
-              fontWeight: "700",
-            }}
-          >
-            {user.name}
-          </h2>
+          <div>
+            <h1 className="text-3xl font-bold text-white">{user.name}</h1>
 
-          <p
-            style={{
-              marginTop: "8px",
-              color: "#475569",
-              fontSize: "18px",
-            }}
-          >
-            {user.phoneNumber}
-          </p>
+            <p className="text-slate-400 mt-2 text-lg">📱 {user.phoneNumber}</p>
+
+            <p className="text-cyan-400 mt-3 text-sm">Registered ParkIt User</p>
+          </div>
         </div>
       </div>
 
       {/* Statistics */}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
-          gap: "20px",
-          marginBottom: "30px",
-        }}
-      >
-        <div
-          style={{
-            background: "#ffffff",
-            padding: "25px",
-            borderRadius: "16px",
-            textAlign: "center",
-            border: "1px solid #e5e7eb",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-          }}
-        >
-          <h4
-            style={{
-              margin: 0,
-              color: "#64748b",
-              fontWeight: "600",
-            }}
-          >
-            Total Vehicles
-          </h4>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+          <p className="text-slate-400 text-sm">Total Vehicles</p>
 
-          <h1
-            style={{
-              marginTop: "20px",
-              marginBottom: 0,
-              color: "#0f172a",
-              fontSize: "52px",
-              fontWeight: "700",
-            }}
-          >
+          <h2 className="text-5xl font-bold text-cyan-400 mt-4">
             {user.vehicles?.length || 0}
-          </h1>
+          </h2>
         </div>
 
-        <div
-          style={{
-            background: "#ffffff",
-            padding: "25px",
-            borderRadius: "16px",
-            textAlign: "center",
-            border: "1px solid #e5e7eb",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-          }}
-        >
-          <h4
-            style={{
-              margin: 0,
-              color: "#64748b",
-              fontWeight: "600",
-            }}
-          >
-            Total Bookings
-          </h4>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+          <p className="text-slate-400 text-sm">Total Bookings</p>
 
-          <h1
-            style={{
-              marginTop: "20px",
-              marginBottom: 0,
-              color: "#0f172a",
-              fontSize: "52px",
-              fontWeight: "700",
-            }}
-          >
+          <h2 className="text-5xl font-bold text-purple-400 mt-4">
             {data.bookings.length}
-          </h1>
+          </h2>
         </div>
 
-        <div
-          style={{
-            background: "#ffffff",
-            padding: "25px",
-            borderRadius: "16px",
-            textAlign: "center",
-            border: "1px solid #e5e7eb",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-          }}
-        >
-          <h4
-            style={{
-              margin: 0,
-              color: "#64748b",
-              fontWeight: "600",
-            }}
-          >
-            Total Spent
-          </h4>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+          <p className="text-slate-400 text-sm">Total Spent</p>
 
-          <h1
-            style={{
-              marginTop: "20px",
-              marginBottom: 0,
-              color: "#0f172a",
-              fontSize: "52px",
-              fontWeight: "700",
-            }}
-          >
+          <h2 className="text-5xl font-bold text-green-400 mt-4">
             ₹{data.totalSpent}
-          </h1>
+          </h2>
         </div>
       </div>
 
       {/* Vehicles */}
 
-      <h3
-        style={{
-          color: "#111827",
-          marginBottom: "20px",
-        }}
-      >
+      <h2 className="text-2xl font-bold text-white mb-6">
         Registered Vehicles
-      </h3>
+      </h2>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(250px,1fr))",
-          gap: "15px",
-          marginBottom: "35px",
-        }}
-      >
-        {user.vehicles?.map((vehicle, index) => (
-          <div
-            key={index}
-            style={{
-              background: "#ffffff",
-              padding: "20px",
-              borderRadius: "14px",
-              border: "1px solid #e5e7eb",
-              boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-            }}
-          >
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+        {user.vehicles?.length > 0 ? (
+          user.vehicles.map((vehicle, index) => (
             <div
-              style={{
-                fontSize: "22px",
-                fontWeight: "700",
-                color: "#111827",
-              }}
+              key={index}
+              className="bg-slate-900 border border-slate-800 rounded-2xl p-6 hover:border-cyan-500 transition-all duration-300"
             >
-              {vehicle.vehicleNumber}
-            </div>
+              <div className="text-xl font-bold text-white">
+                {vehicle.vehicleNumber}
+              </div>
 
-            <div
-              style={{
-                marginTop: "8px",
-                color: "#6b7280",
-                fontSize: "14px",
-              }}
-            >
-              Registered Vehicle
+              <p className="text-slate-400 mt-2 text-sm">Registered Vehicle</p>
             </div>
+          ))
+        ) : (
+          <div className="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
+            <p className="text-slate-500">No registered vehicles found.</p>
           </div>
-        ))}
+        )}
       </div>
 
       {/* Booking History */}
 
-      <h3
-        style={{
-          color: "#111827",
-          marginBottom: "20px",
-        }}
-      >
-        Booking History
-      </h3>
+      <h2 className="text-2xl font-bold text-white mb-6">Booking History</h2>
 
-      <div
-        style={{
-          background: "#ffffff",
-          borderRadius: "16px",
-          border: "1px solid #e5e7eb",
-          overflow: "hidden",
-        }}
-      >
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
         <table
           style={{
             width: "100%",
@@ -296,64 +124,82 @@ export default function UserDetails() {
           }}
         >
           <thead>
-            <tr
-              style={{
-                background: "#f8fafc",
-              }}
-            >
-              <th style={thStyle}>Booking ID</th>
-              <th style={thStyle}>Vehicle</th>
-              <th style={thStyle}>Parking</th>
-              <th style={thStyle}>Amount</th>
-              <th style={thStyle}>Status</th>
-              <th style={thStyle}>Start Time</th>
+            <tr className="bg-slate-950">
+              <th className="px-5 py-4 text-left text-sm font-semibold text-slate-400">
+                Booking ID
+              </th>
+              <th className="px-5 py-4 text-left text-sm font-semibold text-slate-400">
+                Vehicle
+              </th>
+              <th className="px-5 py-4 text-left text-sm font-semibold text-slate-400">
+                Parking
+              </th>
+              <th className="px-5 py-4 text-left text-sm font-semibold text-slate-400">
+                Amount
+              </th>
+              <th className="px-5 py-4 text-left text-sm font-semibold text-slate-400">
+                Status
+              </th>
+              <th className="px-5 py-4 text-left text-sm font-semibold text-slate-400">
+                Start Time
+              </th>
             </tr>
           </thead>
 
           <tbody>
-            {data.bookings.map((booking) => (
-              <tr
-                key={booking.id}
-                style={{
-                  borderTop: "1px solid #e5e7eb",
-                }}
-              >
-                <td style={tdStyle}>{booking.bookingId}</td>
+            {data.bookings.length > 0 ? (
+              data.bookings.map((booking) => (
+                <tr
+                  key={booking.id}
+                  className="border-t border-slate-800 hover:bg-slate-800/40 transition-colors"
+                >
+                  <td className="px-5 py-4 text-slate-300">
+                    {booking.bookingId}
+                  </td>
 
-                <td style={tdStyle}>{booking.vehicleNumber}</td>
+                  <td className="px-5 py-4 text-slate-300">
+                    {booking.vehicleNumber}
+                  </td>
 
-                <td style={tdStyle}>{booking.parkingName}</td>
+                  <td className="px-5 py-4 text-slate-300">
+                    {booking.parkingName}
+                  </td>
 
-                <td style={tdStyle}>₹{booking.amount}</td>
+                  <td className="px-5 py-4 text-slate-300">
+                    ₹{Number(booking.amount).toFixed(2)}
+                  </td>
 
-                <td style={tdStyle}>
-                  <span
-                    style={{
-                      padding: "6px 10px",
-                      borderRadius: "20px",
-                      fontSize: "12px",
-                      fontWeight: "600",
-                      background:
+                  <td className="px-5 py-4 text-slate-300">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold ${
                         booking.status === "COMPLETED"
-                          ? "#dcfce7"
+                          ? "bg-green-500/20 text-green-400"
                           : booking.status === "ACTIVE"
-                            ? "#dbeafe"
-                            : "#fee2e2",
-                      color:
-                        booking.status === "COMPLETED"
-                          ? "#166534"
-                          : booking.status === "ACTIVE"
-                            ? "#1d4ed8"
-                            : "#991b1b",
-                    }}
-                  >
-                    {booking.status}
-                  </span>
+                            ? "bg-blue-500/20 text-blue-400"
+                            : booking.status === "CANCELLED"
+                              ? "bg-red-500/20 text-red-400"
+                              : "bg-yellow-500/20 text-yellow-400"
+                      }`}
+                    >
+                      {booking.status}
+                    </span>
+                  </td>
+
+                  <td className="px-5 py-4 text-slate-300">
+                    {new Date(booking.startTime).toLocaleString("en-IN")}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-6 py-10 text-center text-slate-500"
+                >
+                  No booking history available.
                 </td>
-
-                <td style={tdStyle}>{booking.startTime}</td>
               </tr>
-            ))}
+            )}
           </tbody>
         </table>
       </div>

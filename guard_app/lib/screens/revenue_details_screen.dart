@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 import 'package:intl/intl.dart';
+import 'package:guard_app/utils/app_logger.dart';
 
 class RevenueDetailsScreen extends StatefulWidget {
   const RevenueDetailsScreen({super.key});
@@ -13,8 +14,8 @@ class RevenueDetailsScreen extends StatefulWidget {
 class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
   bool loading = true;
 
-  List revenueList = [];
-  List filteredList = [];
+  List<Map<String, dynamic>> revenueList = [];
+  List<Map<String, dynamic>> filteredList = [];
 
   String selectedFilter = "ALL";
 
@@ -33,12 +34,19 @@ class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
   Future<void> loadData() async {
     final prefs = await SharedPreferences.getInstance();
 
-    String? parkingId = prefs.getString("parkingId");
+    if (!mounted) return;
+
+    final parkingId = prefs.getString("parkingId");
 
     if (parkingId == null) {
       setState(() {
         loading = false;
       });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Parking not assigned")));
+
       return;
     }
 
@@ -54,18 +62,27 @@ class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
 
         totalCollection = (data["totalCollection"] ?? 0).toDouble();
 
-        revenueList = data["transactions"] ?? [];
+        revenueList = List<Map<String, dynamic>>.from(
+          data["transactions"] ?? [],
+        );
 
-        filteredList = data["transactions"] ?? [];
-
+        filteredList = List<Map<String, dynamic>>.from(
+          data["transactions"] ?? [],
+        );
         loading = false;
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
+      AppLogger.error("Failed to load revenue details", e, stackTrace);
+
       if (!mounted) return;
 
       setState(() {
         loading = false;
       });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -88,8 +105,8 @@ class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
         String booking = (item["bookingId"] ?? "").toString().toLowerCase();
 
         bool matchesSearch =
-            vehicle.contains(value.toLowerCase()) ||
-            booking.contains(value.toLowerCase());
+            vehicle.contains(value.trim().toLowerCase()) ||
+            booking.contains(value.trim().toLowerCase());
 
         return matchesFilter && matchesSearch;
       }).toList();
@@ -134,7 +151,7 @@ class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
 
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -201,7 +218,7 @@ class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
             Container(
               margin: const EdgeInsets.all(16),
 
-              height: 160,
+              constraints: const BoxConstraints(minHeight: 140),
 
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
@@ -222,97 +239,94 @@ class _RevenueDetailsScreenState extends State<RevenueDetailsScreen> {
               ),
 
               child: Padding(
-                padding: const EdgeInsets.all(24),
-
+                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                      children: [
-                        const Icon(
-                          Icons.account_balance_wallet,
-                          color: Colors.white,
-                          size: 42,
-                        ),
-
-                        Container(
-                          padding: const EdgeInsets.all(10),
-
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-
-                          child: const Icon(
-                            Icons.currency_rupee,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 8),
-
                     const Text(
-                      "Revenue Dashboard",
+                      "Today's Collection",
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
 
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 16),
 
                     Row(
                       children: [
-                        Text(
-                          "Revenue ₹${totalCollection.toStringAsFixed(0)}",
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.payments,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  "Cash",
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "₹${cashCollection.toStringAsFixed(0)}",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
 
-                        const Spacer(),
+                        const SizedBox(width: 12),
 
-                        Text(
-                          "${filteredList.length} Txns",
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              children: [
+                                const Icon(
+                                  Icons.account_balance_wallet,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  "Online",
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "₹${onlineCollection.toStringAsFixed(0)}",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ],
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: summaryCard(
-                      "Cash",
-                      "₹${cashCollection.toStringAsFixed(0)}",
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: summaryCard(
-                      "Online",
-                      "₹${onlineCollection.toStringAsFixed(0)}",
-                    ),
-                  ),
-                ],
               ),
             ),
 

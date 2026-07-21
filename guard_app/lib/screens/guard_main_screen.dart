@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 
 import 'package:guard_app/screens/splash_screen.dart';
+import 'package:guard_app/services/api_service.dart';
 import 'package:guard_app/services/socket_service.dart';
+import 'package:guard_app/utils/app_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'operations_screen.dart';
 import 'monitoring_screen.dart';
+import 'smart_operations_screen.dart';
 
 class GuardMainScreen extends StatefulWidget {
+  const GuardMainScreen({super.key});
+
   @override
-  _GuardMainScreenState createState() => _GuardMainScreenState();
+  State<GuardMainScreen> createState() => _GuardMainScreenState();
 }
 
 class _GuardMainScreenState extends State<GuardMainScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  bool isLoggingOut = false;
   bool isSocketConnected = false;
   String parkingName = "";
 
@@ -31,7 +36,7 @@ class _GuardMainScreenState extends State<GuardMainScreen>
     if (isSocketConnected) return;
 
     SocketService.connect((event) {
-      debugPrint("Realtime: $event");
+      AppLogger.debug("Realtime event: $event");
 
       // 🔥 TRIGGER UI UPDATE
       refreshScreens(event);
@@ -43,6 +48,8 @@ class _GuardMainScreenState extends State<GuardMainScreen>
   Future<void> loadParkingName() async {
     final prefs = await SharedPreferences.getInstance();
 
+    if (!mounted) return;
+
     setState(() {
       parkingName = prefs.getString("parkingName") ?? "";
     });
@@ -53,7 +60,7 @@ class _GuardMainScreenState extends State<GuardMainScreen>
     if (event == "ENTRY_MARKED" ||
         event == "EXIT_MARKED" ||
         event == "BOOKING_CREATED") {
-      debugPrint("🔄 Refreshing UI");
+      AppLogger.info("Refreshing monitoring screen");
 
       monitoringKey.currentState?.reload();
     }
@@ -81,22 +88,27 @@ class _GuardMainScreenState extends State<GuardMainScreen>
     super.dispose();
   }
 
-  // 🔐 LOGOUT
   Future<void> logout() async {
-    SocketService.disconnect();
-    isSocketConnected = false;
+    if (isLoggingOut) return;
 
-    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      isLoggingOut = true;
+    });
 
-    await prefs.clear();
+    try {
+      await ApiService.logout();
+    } finally {
+      SocketService.disconnect();
+      isSocketConnected = false;
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const SplashScreen()),
-      (route) => false,
-    );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const SplashScreen()),
+        (route) => false,
+      );
+    }
   }
 
   @override
@@ -140,9 +152,19 @@ class _GuardMainScreenState extends State<GuardMainScreen>
                 ],
               ),
               child: IconButton(
-                icon: const Icon(Icons.logout),
-                color: Color(0xFF3F51F5),
-                onPressed: logout,
+                onPressed: isLoggingOut ? null : logout,
+                color: const Color(0xFF3F51F5),
+
+                icon: isLoggingOut
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF3F51F5),
+                        ),
+                      )
+                    : const Icon(Icons.logout),
               ),
             ),
           ],
@@ -213,7 +235,7 @@ class _GuardMainScreenState extends State<GuardMainScreen>
 
         body: TabBarView(
           children: [
-            const OperationsScreen(),
+            const SmartOperationsScreen(),
             MonitoringScreen(key: monitoringKey),
           ],
         ),

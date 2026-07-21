@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:guard_app/screens/revenue_details_screen.dart';
 import 'package:guard_app/screens/today_activity_screen.dart';
+import 'package:guard_app/utils/app_logger.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
@@ -47,10 +48,10 @@ class MonitoringScreenState extends State<MonitoringScreen> {
   int overstayedCount = 0;
   int longStayCount = 0;
 
-  List<dynamic> upcomingArrivals = [];
-  List<dynamic> overstayedVehicles = [];
-  List<dynamic> todayActivity = [];
-  List<dynamic> longStayWalkins = [];
+  List<Map<String, dynamic>> upcomingArrivals = [];
+  List<Map<String, dynamic>> overstayedVehicles = [];
+  List<Map<String, dynamic>> todayActivity = [];
+  List<Map<String, dynamic>> longStayWalkins = [];
 
   Future<void> reload() async {
     await loadData();
@@ -78,24 +79,40 @@ class MonitoringScreenState extends State<MonitoringScreen> {
   Future<void> loadData() async {
     final prefs = await SharedPreferences.getInstance();
 
+    if (!mounted) return;
+
     parkingId = prefs.getString("parkingId");
 
-    if (parkingId == null) return;
+    if (parkingId == null) {
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Parking not assigned")));
+
+      return;
+    }
 
     try {
-      final breakdown = await ApiService.getCapacityBreakdown(parkingId!);
+      final results = await Future.wait([
+        ApiService.getCapacityBreakdown(parkingId!),
+        ApiService.getRevenue(parkingId!),
+        ApiService.getGuardDashboard(parkingId!),
+        ApiService.getOverstayedVehicles(parkingId!),
+        ApiService.getUpcomingArrivals(parkingId!),
+        ApiService.getTodayActivity(parkingId!),
+        ApiService.getLongStayWalkins(parkingId!),
+      ]);
 
-      final revenue = await ApiService.getRevenue(parkingId!);
-
-      final dashboard = await ApiService.getGuardDashboard(parkingId!);
-
-      final overstayed = await ApiService.getOverstayedVehicles(parkingId!);
-
-      final upcoming = await ApiService.getUpcomingArrivals(parkingId!);
-
-      final activity = await ApiService.getTodayActivity(parkingId!);
-
-      final longStay = await ApiService.getLongStayWalkins(parkingId!);
+      final breakdown = results[0] as Map<String, dynamic>;
+      final revenue = results[1] as Map<String, dynamic>;
+      final dashboard = results[2] as Map<String, dynamic>;
+      final overstayed = results[3] as List<dynamic>;
+      final upcoming = results[4] as List<dynamic>;
+      final activity = results[5] as List<dynamic>;
+      final longStay = results[6] as List<dynamic>;
 
       if (!mounted) return;
 
@@ -132,22 +149,27 @@ class MonitoringScreenState extends State<MonitoringScreen> {
 
         longStayCount = longStay.length;
 
-        longStayWalkins = longStay;
+        upcomingArrivals = List<Map<String, dynamic>>.from(upcoming);
 
-        upcomingArrivals = upcoming;
+        overstayedVehicles = List<Map<String, dynamic>>.from(overstayed);
 
-        overstayedVehicles = overstayed;
+        todayActivity = List<Map<String, dynamic>>.from(activity);
 
-        todayActivity = activity;
-
+        longStayWalkins = List<Map<String, dynamic>>.from(longStay);
         isLoading = false;
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
+      AppLogger.error("Failed to load monitoring dashboard", e, stackTrace);
+
       if (!mounted) return;
 
       setState(() {
         isLoading = false;
       });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -176,7 +198,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -226,6 +248,61 @@ class MonitoringScreenState extends State<MonitoringScreen> {
     );
   }
 
+  Widget buildOverviewWalkinCard({
+    required String title,
+    required String value,
+    required IconData icon,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => InsideVehiclesScreen(
+              vehicleType: title.contains("Cars")
+                  ? "FOUR_WHEELER"
+                  : "TWO_WHEELER",
+              sourceType: "WALKIN",
+              title: title,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.white, size: 26),
+
+            const SizedBox(height: 8),
+
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+
+            const SizedBox(height: 6),
+
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget buildBookingCard({
     required String title,
     required int capacity,
@@ -240,7 +317,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -331,7 +408,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -347,7 +424,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
           children: [
             CircleAvatar(
               radius: 22,
-              backgroundColor: color.withOpacity(0.15),
+              backgroundColor: color.withValues(alpha: 0.15),
 
               child: Icon(icon, color: color),
             ),
@@ -388,7 +465,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
       child: Column(
         children: [
           Container(
-            height: 170,
+           // height: 280,
             width: double.infinity,
 
             decoration: BoxDecoration(
@@ -414,7 +491,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
 
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
 
                 children: [
                   Row(
@@ -452,6 +529,29 @@ class MonitoringScreenState extends State<MonitoringScreen> {
                     "Revenue ₹${todayRevenue.toStringAsFixed(0)}",
                     style: const TextStyle(color: Colors.white70, fontSize: 14),
                   ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: buildOverviewWalkinCard(
+                          title: "Walk-in Cars",
+                          value: "$carWalkinActive / $carWalkinCapacity",
+                          icon: Icons.directions_car,
+                        ),
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      Expanded(
+                        child: buildOverviewWalkinCard(
+                          title: "Walk-in Bikes",
+                          value: "$bikeWalkinActive / $bikeWalkinCapacity",
+                          icon: Icons.two_wheeler,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -459,55 +559,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
 
           const SizedBox(height: 20),
 
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const InsideVehiclesScreen(
-                          vehicleType: "FOUR_WHEELER",
-                          sourceType: "WALKIN",
-                          title: "Walk-in Cars",
-                        ),
-                      ),
-                    );
-                  },
-
-                  child: buildInfoCard(
-                    title: "Walk-in Cars",
-                    value: "$carWalkinActive / $carWalkinCapacity",
-                    icon: Icons.directions_car,
-                  ),
-                ),
-              ),
-
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const InsideVehiclesScreen(
-                          vehicleType: "TWO_WHEELER",
-                          sourceType: "WALKIN",
-                          title: "Walk-in Bikes",
-                        ),
-                      ),
-                    );
-                  },
-
-                  child: buildInfoCard(
-                    title: "Walk-in Bikes",
-                    value: "$bikeWalkinActive / $bikeWalkinCapacity",
-                    icon: Icons.two_wheeler,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(height: 18),
 
           Row(
             children: [
@@ -533,6 +585,9 @@ class MonitoringScreenState extends State<MonitoringScreen> {
                   ),
                 ),
               ),
+
+              const SizedBox(width: 16),
+
               Expanded(
                 child: GestureDetector(
                   onTap: () {
@@ -558,11 +613,13 @@ class MonitoringScreenState extends State<MonitoringScreen> {
             ],
           ),
 
+          const SizedBox(height: 18),
+
           GestureDetector(
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => RevenueDetailsScreen()),
+                MaterialPageRoute(builder: (_) => const RevenueDetailsScreen()),
               );
             },
             child: Container(
@@ -713,11 +770,14 @@ class MonitoringScreenState extends State<MonitoringScreen> {
               ),
             ),
           ),
+
+          const SizedBox(height: 18),
+
           GestureDetector(
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => TodayActivityScreen()),
+                MaterialPageRoute(builder: (_) => const TodayActivityScreen()),
               );
             },
 
@@ -730,7 +790,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
 
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
+                    color: Colors.black.withValues(alpha: 0.08),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -819,6 +879,8 @@ class MonitoringScreenState extends State<MonitoringScreen> {
                 ),
               ),
 
+              const SizedBox(width: 12),
+
               Expanded(
                 child: GestureDetector(
                   onTap: () {
@@ -837,6 +899,9 @@ class MonitoringScreenState extends State<MonitoringScreen> {
                   ),
                 ),
               ),
+
+              const SizedBox(width: 12),
+
               Expanded(
                 child: GestureDetector(
                   onTap: () {
@@ -887,7 +952,7 @@ class MonitoringScreenState extends State<MonitoringScreen> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
+                    color: Colors.black.withValues(alpha: 0.08),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
