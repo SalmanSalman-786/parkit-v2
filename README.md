@@ -191,48 +191,6 @@ Detailed setup guides are available for each component:
 
 ---
 
-# 📸 Screenshots
-
-You can add screenshots here after uploading them to GitHub.
-
-Example:
-
-```text
-screenshots/
-├── user-home.png
-├── booking.png
-├── guard-dashboard.png
-├── admin-dashboard.png
-```
-
-Then display them using Markdown:
-
-```markdown
-![User App](screenshots/user-home.png)
-
-![Admin Dashboard](screenshots/admin-dashboard.png)
-```
-
----
-
-# 🤝 Contributing
-
-Contributions are welcome.
-
-If you would like to improve ParkIt:
-
-1. Fork the repository.
-2. Create a new branch.
-3. Commit your changes.
-4. Submit a Pull Request.
-
----
-
-# 📄 License
-
-This project was developed for educational purposes as part of a B.Tech project.
-
----
 
 # 👨‍💻 Developed By
 
